@@ -1,14 +1,2 @@
-export let todos: any = []
-export let isLoading: any = false
-export let currentFilter: any = "all"
-
-export let idCounter: any = 100
-
-export function syncTodos(data: any) {
-  todos = data
-}
-
-export function incrementCounter() {
-  idCounter++
-}
-
+// This file is intentionally empty.
+// All state now lives in React useState hooks in App.tsx.

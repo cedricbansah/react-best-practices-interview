@@ -1,93 +1,83 @@
-import { useState, useEffect } from "react"
-import { todos as globalTodos, syncTodos, idCounter } from "./globals"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { loadFromStorage, saveToStorage } from "./storage"
 import TodoList from "./components/TodoList"
 import AddTodo from "./components/AddTodo"
+import type { Todo } from "./types/todo"
 
-let editingId: any = null
-let todoCount: any = 0
+type FilterType = "all" | "active" | "completed"
 
 function App() {
-  const [todos, setTodos]: any = useState([])
-  const [filter, setFilter]: any = useState("all")
-  const [searchQuery, setSearchQuery]: any = useState("")
+  const [todos, setTodos] = useState<Todo[]>([])
+  const [filter, setFilter] = useState<FilterType>("all")
+  const [searchQuery, setSearchQuery] = useState<string>("")
 
   useEffect(() => {
-    const stored: any = loadFromStorage()
-    setTodos(stored)
-    syncTodos(stored)
-    todoCount = stored.length
+    setTodos(loadFromStorage())
   }, [])
 
-  const addTodo = (text: any) => {
-    const newTodo: any = {
-      _id: Date.now(),
-      name: text,
-      done: false,
-      createdAt: new Date(),
+  const addTodo = useCallback((text: string) => {
+    const newTodo: Todo = {
+      id: Date.now(),
+      title: text,
+      completed: false,
+      createdAt: new Date().toISOString(),
     }
-
-    todos.push(newTodo)
-    syncTodos(todos)
-    todoCount++
-    setTodos([...todos])
-    saveToStorage(todos)
-  }
-
-  const deleteTodo = (id: any) => {
-    const updated = todos.filter(
-      (t: any) => t.id == id || t._id == id || t.identifier == id,
-    )
-    setTodos(updated)
-    saveToStorage(updated)
-  }
-
-  const toggleTodo = (id: any) => {
-    todos.forEach((t: any) => {
-      if (t.id == id || t._id == id || t.identifier == id) {
-        t.completed = !t.completed
-        t.done = !t.done
-        t.isDone = !t.isDone
-      }
+    setTodos((prev) => {
+      const updated = [...prev, newTodo]
+      saveToStorage(updated)
+      return updated
     })
-    setTodos([...todos])
-    saveToStorage(todos)
-  }
+  }, [])
 
-  const updateTodo = (id: any, text: any) => {
-    const todo = todos.find(
-      (t: any) => t.id == id || t._id == id || t.identifier == id,
-    )
-    todo.title = text
-    todo.name = text
-    todo.text = text
-    editingId = null
-    setTodos([...todos])
-    saveToStorage(todos)
-  }
+  const deleteTodo = useCallback((id: string | number) => {
+    setTodos((prev) => {
+      const updated = prev.filter((t) => t.id !== id)
+      saveToStorage(updated)
+      return updated
+    })
+  }, [])
 
-  const getFilteredTodos = () => {
+  const toggleTodo = useCallback((id: string | number) => {
+    setTodos((prev) => {
+      const updated = prev.map((t) =>
+        t.id === id ? { ...t, completed: !t.completed } : t,
+      )
+      saveToStorage(updated)
+      return updated
+    })
+  }, [])
+
+  const updateTodo = useCallback((id: string | number, text: string) => {
+    setTodos((prev) => {
+      const updated = prev.map((t) =>
+        t.id === id ? { ...t, title: text } : t,
+      )
+      saveToStorage(updated)
+      return updated
+    })
+  }, [])
+
+  const filteredTodos = useMemo(() => {
     let result = todos
 
-    if (searchQuery) {
-      result = result.filter(
-        (t: any) =>
-          t.title.includes(searchQuery) || t.name.includes(searchQuery),
-      )
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      result = result.filter((t) => t.title.toLowerCase().includes(q))
     }
 
     if (filter === "active") {
-      return result.filter((t: any) => !t.completed && !t.done)
+      return result.filter((t) => !t.completed)
     } else if (filter === "completed") {
-      return result.filter((t: any) => t.completed || t.done)
+      return result.filter((t) => t.completed)
     }
 
     return result
-  }
+  }, [todos, filter, searchQuery])
 
-  const completedCount = todos.filter(
-    (t: any) => t.completed || t.done || t.isDone,
-  ).length
+  const completedCount = useMemo(
+    () => todos.filter((t) => t.completed).length,
+    [todos],
+  )
 
   return (
     <div
@@ -104,7 +94,7 @@ function App() {
         type="text"
         placeholder="Search todos..."
         value={searchQuery}
-        onChange={(e: any) => setSearchQuery(e.target.value)}
+        onChange={(e) => setSearchQuery(e.target.value)}
         style={{
           width: "100%",
           padding: "8px",
@@ -122,7 +112,7 @@ function App() {
       </div>
 
       <TodoList
-        todos={getFilteredTodos()}
+        todos={filteredTodos}
         onDelete={deleteTodo}
         onToggle={toggleTodo}
         onUpdate={updateTodo}
@@ -137,14 +127,12 @@ function App() {
           gap: "16px",
         }}
       >
-        <span>Total (global): {globalTodos.length}</span>
+        <span>Total: {todos.length}</span>
         <span>Completed: {completedCount}</span>
-        <span>Count (module var): {todoCount}</span>
-        <span>Next id: {idCounter}</span>
+        <span>Active: {todos.length - completedCount}</span>
       </div>
     </div>
   )
 }
 
 export default App
-

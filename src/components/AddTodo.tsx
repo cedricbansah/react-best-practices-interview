@@ -1,27 +1,49 @@
-import { useRef } from "react"
+import { useRef, useState, memo } from "react"
 
-export default function AddTodo({ onAdd }: any) {
-  const inputRef: any = useRef()
+interface AddTodoProps {
+  onAdd: (text: string) => void
+}
 
-  const handleSubmit = (e: any) => {
+function AddTodo({ onAdd }: AddTodoProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    onAdd(inputRef.current.value)
-    inputRef.current.value = ""
+    const trimmed = inputRef.current?.value.trim() ?? ""
+    if (!trimmed) {
+      setError("Please enter a task before adding.")
+      return
+    }
+    setError(null)
+    onAdd(trimmed)
+    if (inputRef.current) inputRef.current.value = ""
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      style={{ display: "flex", gap: "8px", marginBottom: "16px" }}
-    >
-      <input
-        ref={inputRef}
-        type="text"
-        placeholder="What needs to be done?"
-        style={{ flex: 1, padding: "8px" }}
-      />
-      <button type="submit">Add</button>
-    </form>
+    <div style={{ marginBottom: "16px" }}>
+      <form onSubmit={handleSubmit} style={{ display: "flex", gap: "8px" }}>
+        <input
+          ref={inputRef}
+          type="text"
+          placeholder="What needs to be done?"
+          style={{ flex: 1, padding: "8px" }}
+          onChange={() => {
+            if (error) setError(null)
+          }}
+        />
+        <button type="submit">Add</button>
+      </form>
+      {error && (
+        <p
+          role="alert"
+          style={{ color: "red", margin: "4px 0 0", fontSize: "13px" }}
+        >
+          {error}
+        </p>
+      )}
+    </div>
   )
 }
 
+export default memo(AddTodo)
